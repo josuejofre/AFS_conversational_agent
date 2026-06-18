@@ -90,6 +90,34 @@ st.markdown("""
         box-shadow: 0 4px 15px rgba(255, 204, 0, 0.1);
         transform: translateY(-2px);
     }
+    
+    /* Adjust main content container padding to avoid overlap with raised input */
+    .block-container {
+        padding-bottom: 100px !important;
+    }
+
+    /* Raise the chat input bar slightly to make space for the footer */
+    div[data-testid="stChatInput"], .stChatInput {
+        bottom: 35px !important;
+    }
+    
+    /* Fixed footer at the absolute bottom, below the chat input */
+    .fixed-footer {
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: 35px;
+        background-color: #0b0f19;
+        color: #94a3b8;
+        text-align: center;
+        font-size: 0.8rem;
+        z-index: 999999;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -267,10 +295,9 @@ if query_to_process:
                 st.rerun()
 
 # ----------------- FOOTER -----------------
-st.markdown("<br><br>", unsafe_allow_html=True)
 st.markdown(
-    "<div style='text-align: center; color: #94a3b8; font-size: 0.85rem; padding: 20px 0; border-top: 1px solid rgba(255,255,255,0.05);'>"
-    "Desenvolvido por <a href='https://www.linkedin.com/in/josuejofre/' target='_blank' style='color: #ffcc00; text-decoration: none; font-weight: bold;'>Josué Jofre</a>"
+    "<div class='fixed-footer'>"
+    "Desenvolvido por <a href='https://www.linkedin.com/in/josuejofre/' target='_blank' style='color: #ffcc00; text-decoration: none; font-weight: bold; margin-left: 5px;'>Josué Jofre</a>"
     "</div>",
     unsafe_allow_html=True
 )
