@@ -265,3 +265,13 @@ if query_to_process:
             # Force refresh to update quick questions display if first message
             if len(st.session_state.messages) == 2:
                 st.rerun()
+
+# ----------------- FOOTER -----------------
+st.markdown("<br><br>", unsafe_allow_html=True)
+st.markdown(
+    "<div style='text-align: center; color: #94a3b8; font-size: 0.85rem; padding: 20px 0; border-top: 1px solid rgba(255,255,255,0.05);'>"
+    "Desenvolvido por <a href='https://www.linkedin.com/in/josuejofre/' target='_blank' style='color: #ffcc00; text-decoration: none; font-weight: bold;'>Josué Jofre</a>"
+    "</div>",
+    unsafe_allow_html=True
+)
+
