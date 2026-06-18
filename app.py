@@ -7,6 +7,7 @@ load_dotenv()
 from document_processor import DocumentProcessor
 from rag_engine import RAGEngine
 from llm_client import LLMClient
+import anonymizer_processor
 
 # Set page configuration with premium title and icon
 st.set_page_config(
@@ -161,138 +162,253 @@ api_key = os.environ.get("GEMINI_API_KEY", "")
 st.markdown("<h1 class='main-title'>🏠 Guia AFS</h1>", unsafe_allow_html=True)
 st.markdown("<p class='subtitle'>Tire dúvidas com base nos documentos internos do AFS de forma instantânea, segura e privada.</p>", unsafe_allow_html=True)
 
-# ----------------- QUICK QUESTIONS GRID -----------------
+tab1, tab2 = st.tabs(["💬 Assistente Virtual", "🛡️ Anonimizar Ficha"])
 
-if len(st.session_state.messages) == 0:
-    st.markdown("<h4 style='color:#ffcc00;'>💡 Perguntas Frequentes dos Voluntários:</h4>", unsafe_allow_html=True)
-    st.markdown("<p style='color:#94a3b8; font-size:0.9rem; margin-top:-10px;'>Clique em uma pergunta para obter a resposta com base nos documentos oficiais:</p>", unsafe_allow_html=True)
+with tab1:
+    # ----------------- QUICK QUESTIONS GRID -----------------
     
-    col1, col2 = st.columns(2)
-    
-    quick_questions_1 = [
-        "Posso trocar o estudante de família?",
-        "Posso viajar com o estudante?"
-    ]
-    
-    quick_questions_2 = [
-        "Posso devolver o estudante a qualquer momento?",
-        "Tenho um filho que vem de vez em quando, ele pode dormir no mesmo quarto que o estudante?"
-    ]
-    
-    with col1:
-        for q in quick_questions_1:
-            if st.button(q, key=f"btn_{q}"):
-                st.session_state.selected_query = q
-                
-    with col2:
-        for q in quick_questions_2:
-            if st.button(q, key=f"btn_{q}"):
-                st.session_state.selected_query = q
-
-# ----------------- CHAT HISTORY & FLOW -----------------
-
-# Display previous messages
-for msg in st.session_state.messages:
-    avatar = "👤" if msg["role"] == "user" else "🏠"
-    with st.chat_message(msg["role"], avatar=avatar):
-        if msg["role"] == "assistant" and (msg["content"].startswith("Erro:") or msg["content"].startswith("Não foi possível")):
-            st.error(msg["content"])
-        else:
-            st.markdown(msg["content"])
+    if len(st.session_state.messages) == 0:
+        st.markdown("<h4 style='color:#ffcc00;'>💡 Perguntas Frequentes dos Voluntários:</h4>", unsafe_allow_html=True)
+        st.markdown("<p style='color:#94a3b8; font-size:0.9rem; margin-top:-10px;'>Clique em uma pergunta para obter a resposta com base nos documentos oficiais:</p>", unsafe_allow_html=True)
         
-        # Display sources if present in session state
-        if msg.get("sources") and msg["role"] == "assistant":
-            with st.expander("🔍 Ver trechos dos documentos consultados (RAG)"):
-                for idx, src in enumerate(msg["sources"]):
-                    st.markdown(f"**[{idx+1}] {src['source_file']}** (Relevância: `{src['score']:.2%}`)")
-                    st.markdown(f"*\"{src['content']}\"*")
-                    st.markdown("---")
-
-# Handle quick question click or standard input
-user_input = st.chat_input("Digite sua dúvida aqui...")
-query_to_process = None
-
-if st.session_state.selected_query:
-    query_to_process = st.session_state.selected_query
-    st.session_state.selected_query = None  # Reset state
-elif user_input:
-    query_to_process = user_input
-
-# ----------------- RESPONSE GENERATION -----------------
-
-if query_to_process:
-    # 1. Add user message to history
-    st.session_state.messages.append({"role": "user", "content": query_to_process})
-    with st.chat_message("user", avatar="👤"):
-        st.markdown(query_to_process)
+        col1, col2 = st.columns(2)
         
-    # 2. Process query
-    with st.chat_message("assistant", avatar="🏠"):
-        # Indicator of thinking
-        response_placeholder = st.empty()
-        response_placeholder.markdown("🔍 *Buscando respostas nos documentos oficiais...*")
+        quick_questions_1 = [
+            "Posso trocar o estudante de família?",
+            "Posso viajar com o estudante?"
+        ]
         
-        # Check if RAG is ready
-        if not rag_engine:
-            response_placeholder.error(
-                "A base de conhecimento está vazia ou não pôde ser inicializada. "
-                "Certifique-se de que existem arquivos `.pdf` ou `.docx` na pasta e clique em 'Atualizar Base de Documentos'."
-            )
-        else:
-            # Search relevant chunks
-            # Use top 5 chunks for query
-            context_chunks = rag_engine.search(query_to_process, top_k=8)
-            
-            if not context_chunks:
-                response_placeholder.warning(
-                    "Não encontrei termos altamente relevantes nos documentos sobre essa pergunta. "
-                    "Vou tentar formular uma resposta genérica com base na IA, mas recomendo revisar a base de conhecimento."
-                )
-                # Use a small empty list so client knows there's no context, it will output the default fallback
-                context_chunks = []
-            
-            # Format and generate response via Selected LLM
-            response_placeholder.markdown("🧠 *Elaborando resposta...*")
-            
-            client = LLMClient(
-                provider=provider_key,
-                model_name=ollama_model,
-                api_key=api_key,
-                base_dir="."
-            )
-            
-            # Generate the response
-            start_time = time.time()
-            response_text = client.generate_response(query_to_process, context_chunks)
-            elapsed_time = time.time() - start_time
-            
-            # Render response
-            if response_text.startswith("Erro:") or response_text.startswith("Não foi possível"):
-                response_placeholder.error(response_text)
+        quick_questions_2 = [
+            "Posso devolver o estudante a qualquer momento?",
+            "Tenho um filho que vem de vez em quando, ele pode dormir no mesmo quarto que o estudante?"
+        ]
+        
+        with col1:
+            for q in quick_questions_1:
+                if st.button(q, key=f"btn_{q}"):
+                    st.session_state.selected_query = q
+                    
+        with col2:
+            for q in quick_questions_2:
+                if st.button(q, key=f"btn_{q}"):
+                    st.session_state.selected_query = q
+
+    # ----------------- CHAT HISTORY & FLOW -----------------
+    
+    # Display previous messages
+    for msg in st.session_state.messages:
+        avatar = "👤" if msg["role"] == "user" else "🏠"
+        with st.chat_message(msg["role"], avatar=avatar):
+            if msg["role"] == "assistant" and (msg["content"].startswith("Erro:") or msg["content"].startswith("Não foi possível")):
+                st.error(msg["content"])
             else:
-                response_placeholder.markdown(response_text)
+                st.markdown(msg["content"])
             
-            # Show processing performance details in caption
-            st.caption(f"⚡ Resposta gerada em {elapsed_time:.2f}s usando **{llm_provider}**.")
-            
-            # Show sources under expander
-            if context_chunks:
+            # Display sources if present in session state
+            if msg.get("sources") and msg["role"] == "assistant":
                 with st.expander("🔍 Ver trechos dos documentos consultados (RAG)"):
-                    for idx, src in enumerate(context_chunks):
+                    for idx, src in enumerate(msg["sources"]):
                         st.markdown(f"**[{idx+1}] {src['source_file']}** (Relevância: `{src['score']:.2%}`)")
                         st.markdown(f"*\"{src['content']}\"*")
                         st.markdown("---")
+
+    # Handle quick question click or standard input
+    user_input = st.chat_input("Digite sua dúvida aqui...")
+    query_to_process = None
+    
+    if st.session_state.selected_query:
+        query_to_process = st.session_state.selected_query
+        st.session_state.selected_query = None  # Reset state
+    elif user_input:
+        query_to_process = user_input
+
+    # ----------------- RESPONSE GENERATION -----------------
+    
+    if query_to_process:
+        # 1. Add user message to history
+        st.session_state.messages.append({"role": "user", "content": query_to_process})
+        with st.chat_message("user", avatar="👤"):
+            st.markdown(query_to_process)
             
-            # Append to message history
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response_text,
-                "sources": context_chunks
-            })
+        # 2. Process query
+        with st.chat_message("assistant", avatar="🏠"):
+            # Indicator of thinking
+            response_placeholder = st.empty()
+            response_placeholder.markdown("🔍 *Buscando respostas nos documentos oficiais...*")
             
-            # Force refresh to update quick questions display if first message
-            if len(st.session_state.messages) == 2:
-                st.rerun()
+            # Check if RAG is ready
+            if not rag_engine:
+                response_placeholder.error(
+                    "A base de conhecimento está vazia ou não pôde ser inicializada. "
+                    "Certifique-se de que existem arquivos `.pdf` ou `.docx` na pasta e clique em 'Atualizar Base de Documentos'."
+                )
+            else:
+                # Search relevant chunks
+                # Use top 5 chunks for query
+                context_chunks = rag_engine.search(query_to_process, top_k=8)
+                
+                if not context_chunks:
+                    response_placeholder.warning(
+                        "Não encontrei termos altamente relevantes nos documentos sobre essa pergunta. "
+                        "Vou tentar formular uma resposta genérica com base na IA, mas recomendo revisar a base de conhecimento."
+                    )
+                    # Use a small empty list so client knows there's no context, it will output the default fallback
+                    context_chunks = []
+                
+                # Format and generate response via Selected LLM
+                response_placeholder.markdown("🧠 *Elaborando resposta...*")
+                
+                client = LLMClient(
+                    provider=provider_key,
+                    model_name=ollama_model,
+                    api_key=api_key,
+                    base_dir="."
+                )
+                
+                # Generate the response
+                start_time = time.time()
+                response_text = client.generate_response(query_to_process, context_chunks)
+                elapsed_time = time.time() - start_time
+                
+                # Render response
+                if response_text.startswith("Erro:") or response_text.startswith("Não foi possível"):
+                    response_placeholder.error(response_text)
+                else:
+                    response_placeholder.markdown(response_text)
+                
+                # Show processing performance details in caption
+                st.caption(f"⚡ Resposta gerada em {elapsed_time:.2f}s usando **{llm_provider}**.")
+                
+                # Show sources under expander
+                if context_chunks:
+                    with st.expander("🔍 Ver trechos dos documentos consultados (RAG)"):
+                        for idx, src in enumerate(context_chunks):
+                            st.markdown(f"**[{idx+1}] {src['source_file']}** (Relevância: `{src['score']:.2%}`)")
+                            st.markdown(f"*\"{src['content']}\"*")
+                            st.markdown("---")
+                
+                # Append to message history
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": response_text,
+                    "sources": context_chunks
+                })
+                
+                # Force refresh to update quick questions display if first message
+                if len(st.session_state.messages) == 2:
+                    st.rerun()
+
+with tab2:
+    st.markdown("<h3 style='color:#ffcc00; margin-top: 1rem;'>🛡️ Anonimizador de Fichas de Estudantes</h3>", unsafe_allow_html=True)
+    st.markdown(
+        "<p style='color:#94a3b8; font-size:1.0rem; margin-bottom: 1.5rem;'>"
+        "Faça o upload de uma ficha de estudante no formato PDF. O sistema identificará automaticamente "
+        "informações sensíveis (como e-mails, telefones, endereços e passaportes), aplicará tarjas pretas "
+        "e gerará um arquivo seguro para download em conformidade com as diretrizes de privacidade (LGPD/GDPR)."
+        "</p>",
+        unsafe_allow_html=True
+    )
+    
+    uploaded_file = st.file_uploader(
+        "Arraste ou selecione a ficha em formato PDF",
+        type=["pdf"],
+        key="fichas_uploader",
+        help="Apenas arquivos PDF são aceitos para processamento automático."
+    )
+    
+    if uploaded_file is not None:
+        # Show file metadata in a premium box
+        file_details = {
+            "Nome do Arquivo": uploaded_file.name,
+            "Tamanho": f"{uploaded_file.size / 1024 / 1024:.2f} MB"
+        }
+        
+        st.markdown("<div style='background-color: rgba(30, 41, 59, 0.4); padding: 15px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 20px;'>", unsafe_allow_html=True)
+        col_a, col_b = st.columns(2)
+        with col_a:
+            st.markdown(f"**Arquivo selecionado:** {file_details['Nome do Arquivo']}")
+        with col_b:
+            st.markdown(f"**Tamanho:** {file_details['Tamanho']}")
+        st.markdown("</div>", unsafe_allow_html=True)
+        
+        if st.button("🚀 Anonimizar Ficha", key="btn_anonymize"):
+            import tempfile
+            
+            with st.spinner("Processando ficha e aplicando tarjas pretas..."):
+                # Create temporary files
+                temp_in_fd, temp_in_path = tempfile.mkstemp(suffix=".pdf")
+                temp_out_fd, temp_out_path = tempfile.mkstemp(suffix=".pdf")
+                
+                try:
+                    # Write upload file bytes to temporary input file
+                    with os.fdopen(temp_in_fd, 'wb') as tmp_in:
+                        tmp_in.write(uploaded_file.getbuffer())
+                    
+                    # Close the output fd so anonymize_pdf can overwrite it
+                    os.close(temp_out_fd)
+                    
+                    # Run anonymization
+                    result = anonymizer_processor.anonymize_pdf(temp_in_path, temp_out_path)
+                    
+                    if result["success"]:
+                        st.success("🎉 Ficha anonimizada com sucesso!")
+                        
+                        # Read anonymized bytes
+                        with open(temp_out_path, "rb") as f:
+                            pdf_bytes = f.read()
+                        
+                        # Display summary of redacted fields
+                        st.markdown("<h4 style='color:#38bdf8; margin-top:1.5rem;'>📋 Resumo da Anonimização:</h4>", unsafe_allow_html=True)
+                        
+                        # Redaction metrics
+                        st.markdown(f"**Total de tarjas aplicadas:** `{result['redact_count']}`")
+                        
+                        # Show what categories of data were found
+                        cls_data = result.get("classified_data", {})
+                        
+                        if cls_data.get("emails"):
+                            st.markdown(f"📧 **E-mails removidos ({len(cls_data['emails'])}):**")
+                            st.markdown(", ".join([f"`{e}`" for e in cls_data["emails"]]))
+                            
+                        if cls_data.get("phones"):
+                            st.markdown(f"📞 **Telefones removidos ({len(cls_data['phones'])}):**")
+                            st.markdown(", ".join([f"`{p}`" for p in cls_data["phones"]]))
+                            
+                        if cls_data.get("addresses_and_others"):
+                            st.markdown(f"🏠 **Endereços e outros dados removidos ({len(cls_data['addresses_and_others'])}):**")
+                            st.markdown(", ".join([f"`{a}`" for a in cls_data["addresses_and_others"]]))
+                            
+                        if result.get("passport_pages"):
+                            st.markdown(f"🎫 **Páginas de passaporte ocultadas por completo:** {', '.join([f'Página {p}' for p in result['passport_pages']])}")
+                            
+                        if result.get("document_pages"):
+                            st.markdown(f"📁 **Páginas de documentos digitalizados ocultadas:** {', '.join([f'Página {p}' for p in result['document_pages']])}")
+                        
+                        # Add space before download button
+                        st.markdown("<div style='margin-top: 15px;'></div>", unsafe_allow_html=True)
+                        
+                        # Add a download button
+                        base_name, _ = os.path.splitext(uploaded_file.name)
+                        st.download_button(
+                            label="⬇️ Baixar Ficha Anonimizada",
+                            data=pdf_bytes,
+                            file_name=f"{base_name}_anonimizado.pdf",
+                            mime="application/pdf",
+                            key="btn_download_pdf"
+                        )
+                    else:
+                        st.warning("⚠️ Atenção: Nenhum dado confidencial foi detectado para anonimização nesta ficha.")
+                except Exception as e:
+                    st.error(f"Erro ao processar arquivo: {e}")
+                finally:
+                    # Clean up temporary files
+                    try:
+                        if os.path.exists(temp_in_path):
+                            os.remove(temp_in_path)
+                        if os.path.exists(temp_out_path):
+                            os.remove(temp_out_path)
+                    except Exception as cleanup_err:
+                        pass
 
 # ----------------- FOOTER -----------------
 st.markdown(
