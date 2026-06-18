@@ -13,7 +13,7 @@ st.set_page_config(
     page_title="Guia AFS - Assistente Inteligente",
     page_icon="🏠",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
 # Inject custom CSS for premium styling (glassmorphism sidebar, customized chat, and smooth transitions)
@@ -122,74 +122,11 @@ except Exception as e:
     st.error(f"Erro ao inicializar base de conhecimento: {e}")
     rag_engine, doc_count, chunk_count = None, 0, 0
 
-# ----------------- SIDEBAR CONFIGURATION -----------------
-
-with st.sidebar:
-    # AFS Logo Mockup
-    st.markdown("<h2 style='color:#ffcc00; font-family:sans-serif;'>🏠 AFS Brasil</h2>", unsafe_allow_html=True)
-    st.markdown("<p style='color:#94a3b8; font-size:0.9rem;'>Portal de Suporte ao Voluntário</p>", unsafe_allow_html=True)
-    st.markdown("---")
-    
-    st.subheader("⚙️ Configurações do Agente")
-    
-    # Model Provider Selector
-    llm_provider = st.radio(
-        "Provedor de LLM:",
-        ["Ollama (100% Local e Grátis)", "Gemini API (Nuvem / Alta Precisão)"],
-        index=0,
-        help="Escolha se o processamento da IA deve ser local (100% gratuito e privado) ou na nuvem (usando Gemini)."
-    )
-    
-    # Provider-specific configurations
-    if llm_provider.startswith("Ollama"):
-        provider_key = "ollama"
-        ollama_model = st.text_input(
-            "Modelo do Ollama:",
-            value="qwen2.5:3b-instruct",
-            help="Nome do modelo local instalado no seu Ollama (ex: qwen2.5:3b-instruct, llama3.2, gemma2:2b)"
-        )
-        api_key = None
-    else:
-        provider_key = "gemini"
-        ollama_model = "gemini-2.5-flash"
-        api_key = st.text_input(
-            "Gemini API Key:",
-            type="password",
-            placeholder="Cole sua API Key aqui...",
-            help="Obtenha uma chave gratuita no Google AI Studio (a_key...)"
-        )
-        # Fallback to env var if empty
-        if not api_key:
-            api_key = os.environ.get("GEMINI_API_KEY", "")
-            if api_key:
-                st.caption("✅ Chave API detectada automaticamente via variável de ambiente.")
-                
-    st.markdown("---")
-    
-    # Database stats
-    st.subheader("📚 Status da Base")
-    st.markdown(f"**Documentos Indexados:** `{doc_count}`")
-    st.markdown(f"**Trechos de Texto (Chunks):** `{chunk_count}`")
-    
-    # Force Re-index Button
-    if st.button("🔄 Atualizar Base de Documentos", help="Escanear a pasta novamente e atualizar o cache com novos arquivos"):
-        st.cache_resource.clear()
-        rag_engine, doc_count, chunk_count = initialize_knowledge_base(force_refresh=True)
-        st.success("Base de conhecimento atualizada com sucesso!")
-        st.rerun()
-
-    # Expandable help section
-    with st.expander("❓ Ajuda - Como rodar localmente?"):
-        st.markdown("""
-        **Para usar o modo Ollama Local:**
-        1. Baixe o Ollama em [ollama.com](https://ollama.com) e instale no seu computador.
-        2. Abra o terminal (PowerShell no Windows) e execute:
-           ```bash
-           ollama pull qwen2.5:3b-instruct
-           ```
-           *(Este modelo é super leve e excelente em português!)*
-        3. Certifique-se de que o Ollama está ativo na bandeja do sistema antes de enviar mensagens.
-        """)
+# ----------------- LLM PROVIDER CONFIGURATION (GEMINI ONLY) -----------------
+llm_provider = "Gemini API (Nuvem / Alta Precisão)"
+provider_key = "gemini"
+ollama_model = "gemini-2.5-flash"
+api_key = os.environ.get("GEMINI_API_KEY", "")
 
 # ----------------- MAIN UI -----------------
 
