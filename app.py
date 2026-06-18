@@ -93,12 +93,13 @@ st.markdown("""
     
     /* Adjust main content container padding to avoid overlap with raised input */
     .block-container {
-        padding-bottom: 100px !important;
+        padding-bottom: 120px !important;
     }
 
-    /* Raise the chat input bar slightly to make space for the footer */
-    div[data-testid="stChatInput"], .stChatInput {
-        bottom: 35px !important;
+    /* Raise the bottom container (which houses the chat input) to make space for the footer */
+    div[data-testid="stBottom"] {
+        bottom: 30px !important;
+        background-color: #0b0f19 !important;
     }
     
     /* Fixed footer at the absolute bottom, below the chat input */
@@ -107,13 +108,12 @@ st.markdown("""
         left: 0;
         bottom: 0;
         width: 100%;
-        height: 35px;
+        height: 30px;
         background-color: #0b0f19;
         color: #94a3b8;
         text-align: center;
         font-size: 0.8rem;
         z-index: 999999;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
         display: flex;
         justify-content: center;
         align-items: center;
