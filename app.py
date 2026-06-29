@@ -302,92 +302,160 @@ with tab2:
     st.markdown("<h3 style='color:#ffcc00; margin-top: 1rem;'>🛡️ Anonimizador de Fichas de Estudantes</h3>", unsafe_allow_html=True)
     st.markdown(
         "<p style='color:#94a3b8; font-size:1.0rem; margin-bottom: 1.5rem;'>"
-        "Faça o upload de uma ficha de estudante no formato PDF. O sistema identificará automaticamente "
-        "informações sensíveis (como e-mails, telefones, endereços e passaportes), aplicará tarjas pretas "
-        "e gerará um arquivo seguro para download em conformidade com as diretrizes de privacidade (LGPD/GDPR)."
+        "Faça o upload de uma ficha de estudante no formato PDF. Selecione os campos que deseja anonimizar, "
+        "aplique as tarjas pretas e gere um arquivo seguro em conformidade com a LGPD/GDPR. "
+        "Ao final, um prompt pronto para criar um poster AFS será gerado automaticamente."
         "</p>",
         unsafe_allow_html=True
     )
-    
+
     uploaded_file = st.file_uploader(
         "Arraste ou selecione a ficha em formato PDF",
         type=["pdf"],
         key="fichas_uploader",
         help="Apenas arquivos PDF são aceitos para processamento automático."
     )
-    
+
     if uploaded_file is not None:
-        # Show file metadata in a premium box
-        file_details = {
-            "Nome do Arquivo": uploaded_file.name,
-            "Tamanho": f"{uploaded_file.size / 1024 / 1024:.2f} MB"
-        }
-        
-        st.markdown("<div style='background-color: rgba(30, 41, 59, 0.4); padding: 15px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 20px;'>", unsafe_allow_html=True)
+        # ------------------------------------------------------------------
+        # File metadata card
+        # ------------------------------------------------------------------
+        st.markdown(
+            "<div style='background-color: rgba(30, 41, 59, 0.4); padding: 15px; border-radius: 8px; "
+            "border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 20px;'>",
+            unsafe_allow_html=True
+        )
         col_a, col_b = st.columns(2)
         with col_a:
-            st.markdown(f"**Arquivo selecionado:** {file_details['Nome do Arquivo']}")
+            st.markdown(f"**Arquivo selecionado:** {uploaded_file.name}")
         with col_b:
-            st.markdown(f"**Tamanho:** {file_details['Tamanho']}")
+            st.markdown(f"**Tamanho:** {uploaded_file.size / 1024 / 1024:.2f} MB")
         st.markdown("</div>", unsafe_allow_html=True)
-        
-        if st.button("🚀 Anonimizar Ficha", key="btn_anonymize"):
+
+        # ------------------------------------------------------------------
+        # Checkboxes — Seleção Granular do que Anonimizar
+        # ------------------------------------------------------------------
+        st.markdown(
+            "<h4 style='color:#38bdf8; margin-bottom: 0.3rem;'>🎛️ Selecione o que deseja anonimizar:</h4>",
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            "<p style='color:#64748b; font-size:0.85rem; margin-bottom: 0.8rem; margin-top: -0.3rem;'>"
+            "Todos os itens estão marcados por padrão. Desmarque os que não precisam ser redigidos.</p>",
+            unsafe_allow_html=True
+        )
+
+        # Quick select buttons
+        col_btn1, col_btn2, col_btn_spacer = st.columns([1, 1, 4])
+        with col_btn1:
+            if st.button("✅ Marcar todos", key="btn_check_all"):
+                for k in anonymizer_processor.DEFAULT_OPTIONS:
+                    st.session_state[f"anon_{k}"] = True
+        with col_btn2:
+            if st.button("☐ Desmarcar todos", key="btn_uncheck_all"):
+                for k in anonymizer_processor.DEFAULT_OPTIONS:
+                    st.session_state[f"anon_{k}"] = False
+
+        # Initialize session state defaults (only on first render)
+        for k, v in anonymizer_processor.DEFAULT_OPTIONS.items():
+            if f"anon_{k}" not in st.session_state:
+                st.session_state[f"anon_{k}"] = v
+
+        # Checkbox grid — 2 colunas
+        CHECKBOX_LABELS = {
+            "student_emails":     "📧 E-mail do estudante",
+            "student_phones":     "📱 Telefone do estudante",
+            "student_addresses":  "🏠 Endereço do estudante",
+            "parent_emails":      "📧 E-mail da família (pais/responsáveis)",
+            "parent_phones":      "📱 Telefone da família (pais/responsáveis)",
+            "parent_addresses":   "🏡 Endereço da família (pais/responsáveis)",
+            "emergency_contacts": "🚨 Contatos de emergência (telefone e e-mail)",
+            "passport_numbers":   "🎫 Número de passaporte",
+            "document_pages":     "📄 Fotos e documentos digitalizados (passaporte, laudos)",
+        }
+
+        keys_list = list(CHECKBOX_LABELS.keys())
+        col_left, col_right = st.columns(2)
+        for idx, k in enumerate(keys_list):
+            target_col = col_left if idx % 2 == 0 else col_right
+            with target_col:
+                st.session_state[f"anon_{k}"] = st.checkbox(
+                    CHECKBOX_LABELS[k],
+                    value=st.session_state[f"anon_{k}"],
+                    key=f"cb_{k}"
+                )
+
+        st.markdown("<hr style='border-color: rgba(255,255,255,0.06); margin: 1.2rem 0;'>", unsafe_allow_html=True)
+
+        # ------------------------------------------------------------------
+        # Nome do estudante para personalizar o prompt do poster
+        # ------------------------------------------------------------------
+        with st.expander("✏️ Personalizar nome do estudante (opcional — para o prompt do poster)"):
+            student_name_override = st.text_input(
+                "Nome do estudante (como deve aparecer no poster)",
+                placeholder="Ex: Isabella Marie Asmar Hernandez",
+                key="student_name_input"
+            )
+
+        # ------------------------------------------------------------------
+        # Botão de Anonimização
+        # ------------------------------------------------------------------
+        if st.button("🚀 Anonimizar Ficha", key="btn_anonymize", type="primary"):
             import tempfile
-            
+
+            # Collect options from session state
+            selected_options = {k: st.session_state.get(f"anon_{k}", True) for k in anonymizer_processor.DEFAULT_OPTIONS}
+
             with st.spinner("Processando ficha e aplicando tarjas pretas..."):
-                # Create temporary files
                 temp_in_fd, temp_in_path = tempfile.mkstemp(suffix=".pdf")
                 temp_out_fd, temp_out_path = tempfile.mkstemp(suffix=".pdf")
-                
+
                 try:
-                    # Write upload file bytes to temporary input file
                     with os.fdopen(temp_in_fd, 'wb') as tmp_in:
                         tmp_in.write(uploaded_file.getbuffer())
-                    
-                    # Close the output fd so anonymize_pdf can overwrite it
                     os.close(temp_out_fd)
-                    
-                    # Run anonymization
-                    result = anonymizer_processor.anonymize_pdf(temp_in_path, temp_out_path)
-                    
+
+                    # Run selective anonymization
+                    result = anonymizer_processor.anonymize_pdf_selective(
+                        temp_in_path, temp_out_path, options=selected_options
+                    )
+
                     if result["success"]:
                         st.success("🎉 Ficha anonimizada com sucesso!")
-                        
-                        # Read anonymized bytes
+
                         with open(temp_out_path, "rb") as f:
                             pdf_bytes = f.read()
-                        
-                        # Display summary of redacted fields
-                        st.markdown("<h4 style='color:#38bdf8; margin-top:1.5rem;'>📋 Resumo da Anonimização:</h4>", unsafe_allow_html=True)
-                        
-                        # Redaction metrics
+
+                        # ---- Summary ----
+                        st.markdown(
+                            "<h4 style='color:#38bdf8; margin-top:1.5rem;'>📋 Resumo da Anonimização:</h4>",
+                            unsafe_allow_html=True
+                        )
                         st.markdown(f"**Total de tarjas aplicadas:** `{result['redact_count']}`")
-                        
-                        # Show what categories of data were found
+
                         cls_data = result.get("classified_data", {})
-                        
                         if cls_data.get("emails"):
                             st.markdown(f"📧 **E-mails removidos ({len(cls_data['emails'])}):**")
                             st.markdown(", ".join([f"`{e}`" for e in cls_data["emails"]]))
-                            
                         if cls_data.get("phones"):
                             st.markdown(f"📞 **Telefones removidos ({len(cls_data['phones'])}):**")
                             st.markdown(", ".join([f"`{p}`" for p in cls_data["phones"]]))
-                            
                         if cls_data.get("addresses_and_others"):
                             st.markdown(f"🏠 **Endereços e outros dados removidos ({len(cls_data['addresses_and_others'])}):**")
                             st.markdown(", ".join([f"`{a}`" for a in cls_data["addresses_and_others"]]))
-                            
                         if result.get("passport_pages"):
-                            st.markdown(f"🎫 **Páginas de passaporte ocultadas por completo:** {', '.join([f'Página {p}' for p in result['passport_pages']])}")
-                            
+                            st.markdown(
+                                f"🎫 **Páginas de passaporte ocultadas:** "
+                                f"{', '.join([f'Página {p}' for p in result['passport_pages']])}"
+                            )
                         if result.get("document_pages"):
-                            st.markdown(f"📁 **Páginas de documentos digitalizados ocultadas:** {', '.join([f'Página {p}' for p in result['document_pages']])}")
-                        
-                        # Add space before download button
+                            st.markdown(
+                                f"📁 **Páginas de documentos digitalizados ocultadas:** "
+                                f"{', '.join([f'Página {p}' for p in result['document_pages']])}"
+                            )
+
+                        # ---- Download button ----
                         st.markdown("<div style='margin-top: 15px;'></div>", unsafe_allow_html=True)
-                        
-                        # Add a download button
                         base_name, _ = os.path.splitext(uploaded_file.name)
                         st.download_button(
                             label="⬇️ Baixar Ficha Anonimizada",
@@ -396,18 +464,76 @@ with tab2:
                             mime="application/pdf",
                             key="btn_download_pdf"
                         )
+
+                        # -------------------------------------------------------
+                        # 🎨 GERADOR DE PROMPT PARA POSTER AFS
+                        # -------------------------------------------------------
+                        st.markdown("<hr style='border-color: rgba(255,255,255,0.06); margin: 2rem 0;'>", unsafe_allow_html=True)
+                        st.markdown(
+                            "<h4 style='color:#ffcc00; margin-bottom: 0.3rem;'>🎨 Gerar Poster AFS para este Estudante</h4>",
+                            unsafe_allow_html=True
+                        )
+                        st.markdown(
+                            "<p style='color:#94a3b8; font-size:0.9rem; margin-bottom: 1rem;'>"
+                            "O prompt abaixo foi gerado automaticamente com base nos dados desta ficha. "
+                            "Copie-o e cole em <strong>Midjourney, DALL-E, Leonardo AI, Gemini ou Adobe Firefly</strong> "
+                            "para criar um poster personalizado no estilo AFS.</p>",
+                            unsafe_allow_html=True
+                        )
+
+                        student_profile = result.get("student_profile", {})
+                        name_override = st.session_state.get("student_name_input", "").strip()
+
+                        poster_prompt = anonymizer_processor.build_poster_prompt(
+                            student_profile, student_name_override=name_override
+                        )
+
+                        # Display profile info detected
+                        prof_name    = name_override or student_profile.get("name", "")
+                        prof_country = student_profile.get("country", "")
+                        prof_dob     = student_profile.get("birth_date", "")
+                        prof_ints    = student_profile.get("interests", [])
+
+                        if any([prof_name, prof_country, prof_dob, prof_ints]):
+                            st.markdown(
+                                "<div style='background: rgba(255,204,0,0.07); border: 1px solid rgba(255,204,0,0.2); "
+                                "border-radius: 8px; padding: 12px 16px; margin-bottom: 12px;'>",
+                                unsafe_allow_html=True
+                            )
+                            st.markdown("**📌 Dados detectados para o poster:**")
+                            if prof_name:    st.markdown(f"- **Nome:** {prof_name}")
+                            if prof_country: st.markdown(f"- **País:** {prof_country}")
+                            if prof_dob:     st.markdown(f"- **Data de nascimento:** {prof_dob}")
+                            if prof_ints:    st.markdown(f"- **Interesses:** {', '.join(prof_ints[:6])}")
+                            st.markdown("</div>", unsafe_allow_html=True)
+                        else:
+                            st.info(
+                                "Não foi possível extrair dados do perfil automaticamente. "
+                                "O prompt gerado usa valores genéricos — edite conforme necessário antes de usar."
+                            )
+
+                        st.markdown("**📋 Prompt pronto para copiar:**")
+                        st.code(poster_prompt, language="markdown")
+
+                        st.markdown(
+                            "<p style='color:#64748b; font-size:0.8rem; margin-top: 0.5rem;'>"
+                            "💡 <strong>Dica:</strong> Para melhores resultados no Midjourney, adicione ao final: "
+                            "<code>--ar 9:16 --style raw --v 6</code></p>",
+                            unsafe_allow_html=True
+                        )
+
                     else:
                         st.warning("⚠️ Atenção: Nenhum dado confidencial foi detectado para anonimização nesta ficha.")
+
                 except Exception as e:
                     st.error(f"Erro ao processar arquivo: {e}")
                 finally:
-                    # Clean up temporary files
                     try:
                         if os.path.exists(temp_in_path):
                             os.remove(temp_in_path)
                         if os.path.exists(temp_out_path):
                             os.remove(temp_out_path)
-                    except Exception as cleanup_err:
+                    except Exception:
                         pass
 
 # ----------------- FOOTER -----------------
